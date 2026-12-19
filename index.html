@@ -76,7 +76,7 @@ const DEFAULT_LICENSES=[
 const STORAGE='arr2611_portal_preview_v1',HASH_KEY='arr2611_local_admin_hash_v1';
 const DEFAULT_ADMIN_HASH='f3a72aae38fa0b2bd15869e8a9db222ec0d3e0292c22cb72d40f363235a82ee5';
 const ADMIN_FAIL_KEY='arr2611_admin_failed_attempts_v1',ADMIN_LOCK_KEY='arr2611_admin_lock_until_v1';
-function currentAdminHash(){return localStorage.getItem(HASH_KEY)||DEFAULT_ADMIN_HASH;}
+function currentAdminHash(){const saved=localStorage.getItem(HASH_KEY);return saved&&/^[a-f0-9]{64}$/i.test(saved)?saved:DEFAULT_ADMIN_HASH;}
 // URL editable desde SYS_ADMIN
 const KONFIO_PAYMENT_URL = "https://pagos.konfio.mx/arr2611";
 const KONFIO_STORAGE_KEY='arr2611_konfio_payment_url_v1';
