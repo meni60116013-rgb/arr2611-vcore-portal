@@ -74,7 +74,7 @@ jobs:
           import sys
 
           source = Path("index.html").read_text(encoding="utf-8")
-          if not re.match(r"(?is)^\\s*<!doctype\\s+html\\s*>", source):
+          if not re.match(r"(?is)^\s*<!doctype\s+html\s*>", source):
               sys.exit("ERROR HTML: falta <!DOCTYPE html> al inicio del documento.")
 
           class StructureAudit(HTMLParser):
@@ -131,7 +131,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          pattern='(ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----|AKIA[0-9A-Z]{16}|(?i)(password|passwd|secret|api[_-]?key|access[_-]?token)[[:space:]]*[:=][[:space:]]*["\x27][^"\x27]{8,}["\x27])'
+          pattern='(ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----|AKIA[0-9A-Z]{16}|(password|passwd|secret|api[_-]?key|access[_-]?token)[[:space:]]*[:=][[:space:]]*["\x27][^"\x27]{8,}["\x27])'
           if grep -RInEi --exclude-dir=.git --exclude='*.md' --exclude='*.yml' --exclude='*.yaml' \
             --include='*.html' --include='*.json' --include='*.js' --include='*.py' \
             --include='*.sh' --include='*.kt' --include='*.ts' --include='*.tsx' \
