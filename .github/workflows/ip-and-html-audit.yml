@@ -74,7 +74,7 @@ jobs:
           import sys
 
           source = Path("index.html").read_text(encoding="utf-8")
-          if not re.match(r"(?is)^\s*<!doctype\s+html\s*>", source):
+          if not re.match(r"(?is)^\s*(?:<!--.*?-->\s*)*<!doctype\s+html\s*>", source):
               sys.exit("ERROR HTML: falta <!DOCTYPE html> al inicio del documento.")
 
           class StructureAudit(HTMLParser):
