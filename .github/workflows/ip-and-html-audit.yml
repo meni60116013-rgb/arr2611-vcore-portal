@@ -1,0 +1,142 @@
+name: ARR2611 IP and HTML Audit
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ip-and-html-audit-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    name: Intellectual property, HTML5 and secret audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Verify mandatory legal files
+        shell: bash
+        run: |
+          set -euo pipefail
+          for file in LICENSE NOTICE.md; do
+            if [[ ! -s "$file" ]]; then
+              echo "::error::ERROR CRÍTICO DE PROPIEDAD INTELECTUAL: falta $file o está vacío."
+              exit 1
+            fi
+            for marker in "ARR2611" "meni60116013-rgb@gmail.com"; do
+              if ! grep -Fq -- "$marker" "$file"; then
+                echo "::error::ERROR CRÍTICO DE PROPIEDAD INTELECTUAL: falta '$marker' en $file."
+                exit 1
+              fi
+            done
+          done
+          echo "Archivos legales y referencias de autoría: OK"
+
+      - name: Audit source authorship headers
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! head -n 8 index.html | grep -Fq "Copyright (c) 2026 ARR2611"; then
+            echo "::error::ERROR CRÍTICO DE PROPIEDAD INTELECTUAL: aviso Copyright ARR2611 ausente en las primeras líneas de index.html."
+            exit 1
+          fi
+          if ! head -n 8 index.html | grep -Fq "ARR2611"; then
+            echo "::error::ERROR CRÍTICO DE PROPIEDAD INTELECTUAL: referencia ARR2611 ausente en index.html."
+            exit 1
+          fi
+          # JSON does not support comments. vercel.json carries the same notice
+          # in its valid top-level _copyright metadata property.
+          if ! head -n 5 vercel.json | grep -Fq '"_copyright": "Copyright (c) 2026 ARR2611'; then
+            echo "::error::ERROR CRÍTICO DE PROPIEDAD INTELECTUAL: metadato _copyright ausente o alterado en las primeras líneas de vercel.json."
+            exit 1
+          fi
+          echo "Encabezados y metadatos de autoría: OK"
+
+      - name: Validate JSON and HTML structure
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m json.tool vercel.json > /dev/null
+          echo "vercel.json: JSON válido"
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          import re
+          import sys
+
+          source = Path("index.html").read_text(encoding="utf-8")
+          if not re.match(r"(?is)^\\s*<!doctype\\s+html\\s*>", source):
+              sys.exit("ERROR HTML: falta <!DOCTYPE html> al inicio del documento.")
+
+          class StructureAudit(HTMLParser):
+              VOID = {"area", "base", "br", "col", "embed", "hr", "img",
+                      "input", "link", "meta", "param", "source", "track", "wbr"}
+              def __init__(self):
+                  super().__init__(convert_charrefs=True)
+                  self.stack = []
+                  self.counts = {}
+                  self.errors = []
+              def handle_starttag(self, tag, attrs):
+                  tag = tag.lower()
+                  self.counts[tag] = self.counts.get(tag, 0) + 1
+                  if tag not in self.VOID:
+                      self.stack.append(tag)
+              def handle_startendtag(self, tag, attrs):
+                  tag = tag.lower()
+                  self.counts[tag] = self.counts.get(tag, 0) + 1
+              def handle_endtag(self, tag):
+                  tag = tag.lower()
+                  if tag in self.VOID:
+                      self.errors.append(f"etiqueta void cerrada explícitamente: </{tag}>")
+                  elif not self.stack:
+                      self.errors.append(f"cierre sin apertura: </{tag}>")
+                  elif self.stack[-1] != tag:
+                      self.errors.append(
+                          f"cierre fuera de orden: </{tag}>; se esperaba </{self.stack[-1]}>"
+                      )
+                  else:
+                      self.stack.pop()
+
+          parser = StructureAudit()
+          try:
+              parser.feed(source)
+              parser.close()
+          except Exception as exc:
+              sys.exit(f"ERROR HTML: parser rechazó el documento: {exc}")
+
+          for tag in ("html", "head", "body"):
+              if parser.counts.get(tag, 0) != 1:
+                  parser.errors.append(f"se requiere exactamente una etiqueta <{tag}>")
+          if parser.counts.get("script", 0) < 1:
+              parser.errors.append("no se encontró ninguna etiqueta <script>")
+          if parser.stack:
+              parser.errors.append("etiquetas sin cierre: " + ", ".join(parser.stack))
+          if parser.errors:
+              for error in parser.errors:
+                  print("ERROR HTML:", error, file=sys.stderr)
+              sys.exit(1)
+          print("index.html: DOCTYPE, estructura, etiquetas y cierres: OK")
+          PY
+
+      - name: Scan repository code for exposed credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          pattern='(ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----|AKIA[0-9A-Z]{16}|(?i)(password|passwd|secret|api[_-]?key|access[_-]?token)[[:space:]]*[:=][[:space:]]*["\x27][^"\x27]{8,}["\x27])'
+          if grep -RInE --exclude-dir=.git --exclude='*.md' --exclude='*.yml' --exclude='*.yaml' \
+            --include='*.html' --include='*.json' --include='*.js' --include='*.py' \
+            --include='*.sh' --include='*.kt' --include='*.ts' --include='*.tsx' \
+            "$pattern" .; then
+            echo "::error::Posible credencial, token o clave privada expuesta. Revisa las coincidencias."
+            exit 1
+          fi
+          echo "Escaneo básico anti-fuga: OK"

@@ -1,3 +1,5 @@
+![ARR2611 IP & HTML Audit](https://github.com/meni60116013-rgb/arr2611-vcore-portal/actions/workflows/ip-and-html-audit.yml/badge.svg)
+
 # ARR2611 — VCORE Commercial Portal
 
 Copyright © 2026 ARR2611. All rights reserved.
