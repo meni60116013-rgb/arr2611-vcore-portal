@@ -1,0 +1,94 @@
+# Copyright (c) 2026 ARR2611. Authorship: ARR2611.
+# Repository traceability: https://github.com/meni60116013-rgb/arr2611-vcore-portal
+# See LICENSE and NOTICE.md. Unauthorized use is prohibited.
+name: ARR2611 Audit and Deploy Gate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: Syntax, authorship and secret audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate required files and authorship markers
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s LICENSE
+          test -s NOTICE.md
+          test -s index.html
+          test -s vercel.json
+          grep -Fq "ARR2611" LICENSE
+          grep -Fq "ARR2611" NOTICE.md
+          grep -Fq "Copyright (c) 2026 ARR2611" index.html
+          grep -Fq "meni60116013-rgb/arr2611-vcore-portal" index.html
+          grep -Fq "Copyright (c) 2026 ARR2611" .github/workflows/audit-deploy.yml
+          grep -Fq '"_copyright"' vercel.json
+          grep -Fq "ARR2611" vercel.json
+
+      - name: Validate HTML and JSON syntax
+        run: |
+          python3 - <<'PY'
+          import json
+          from html.parser import HTMLParser
+          from pathlib import Path
+          class StrictHTML(HTMLParser):
+              def error(self, message):
+                  raise RuntimeError(message)
+          html = Path("index.html").read_text(encoding="utf-8")
+          StrictHTML(convert_charrefs=True).feed(html)
+          StrictHTML(convert_charrefs=True).close()
+          json.loads(Path("vercel.json").read_text(encoding="utf-8"))
+          print("HTML parser and JSON syntax: OK")
+          PY
+
+      - name: Audit proprietary headers and secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re, sys
+          code_ext = {".html", ".yml", ".yaml"}
+          failures = []
+          for p in Path(".").rglob("*"):
+              if not p.is_file() or ".git" in p.parts:
+                  continue
+              if p.suffix.lower() in code_ext:
+                  try: text = p.read_text(encoding="utf-8")
+                  except UnicodeDecodeError: continue
+                  if "Copyright (c) 2026 ARR2611" not in text or "meni60116013-rgb/arr2611-vcore-portal" not in text:
+                      failures.append(f"Missing ARR2611 header: {p}")
+          # JSON has no standard comment syntax; vercel.json carries _copyright metadata.
+          v = Path("vercel.json").read_text(encoding="utf-8")
+          if '"_copyright"' not in v or "ARR2611" not in v:
+              failures.append("Missing JSON copyright metadata: vercel.json")
+          patterns = [
+              (r'-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----', "private key"),
+              (r'(?i)gh[pousr]_[A-Za-z0-9_]{25,}', "GitHub token"),
+              (r'(?i)(?:password|passwd|api[_-]?key|secret)\s*[:=]\s*["\'][^"\']{8,}["\']', "possible hardcoded secret"),
+          ]
+          for p in Path(".").rglob("*"):
+              if not p.is_file() or ".git" in p.parts or p.suffix.lower() in {".png",".jpg",".jpeg",".gif",".webp",".zip"}:
+                  continue
+              try: content = p.read_text(encoding="utf-8")
+              except (UnicodeDecodeError, OSError): continue
+              for pattern, label in patterns:
+                  if re.search(pattern, content):
+                      failures.append(f"Potential {label} in {p}")
+          if failures:
+              print("\n".join(failures))
+              sys.exit(1)
+          print("Authorship markers and basic secret scan: OK")
+          PY
