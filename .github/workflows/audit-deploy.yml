@@ -34,8 +34,6 @@ jobs:
           grep -Fq "Copyright (c) 2026 ARR2611" index.html
           grep -Fq "meni60116013-rgb/arr2611-vcore-portal" index.html
           grep -Fq "Copyright (c) 2026 ARR2611" .github/workflows/audit-deploy.yml
-          grep -Fq '"_copyright"' vercel.json
-          grep -Fq "ARR2611" vercel.json
 
       - name: Validate HTML and JSON syntax
         run: |
@@ -70,10 +68,8 @@ jobs:
                   except UnicodeDecodeError: continue
                   if "Copyright (c) 2026 ARR2611" not in text or "meni60116013-rgb/arr2611-vcore-portal" not in text:
                       failures.append(f"Missing ARR2611 header: {p}")
-          # JSON has no standard comment syntax; vercel.json carries _copyright metadata.
-          v = Path("vercel.json").read_text(encoding="utf-8")
-          if '"_copyright"' not in v or "ARR2611" not in v:
-              failures.append("Missing JSON copyright metadata: vercel.json")
+          # vercel.json is schema-strict JSON and must not contain custom metadata.
+          # Intellectual-property notices remain enforced in LICENSE, NOTICE.md and source headers.
           patterns = [
               (r'-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----', "private key"),
               (r'(?i)gh[pousr]_[A-Za-z0-9_]{25,}', "GitHub token"),
@@ -92,4 +88,3 @@ jobs:
               sys.exit(1)
           print("Authorship markers and basic secret scan: OK")
           PY
-

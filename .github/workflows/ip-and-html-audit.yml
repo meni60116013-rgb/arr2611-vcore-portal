@@ -56,12 +56,8 @@ jobs:
             echo "::error::ERROR CRÍTICO DE PROPIEDAD INTELECTUAL: referencia ARR2611 ausente en index.html."
             exit 1
           fi
-          # JSON does not support comments. vercel.json carries the same notice
-          # in its valid top-level _copyright metadata property.
-          if ! head -n 5 vercel.json | grep -Fq '"_copyright": "Copyright (c) 2026 ARR2611'; then
-            echo "::error::ERROR CRÍTICO DE PROPIEDAD INTELECTUAL: metadato _copyright ausente o alterado en las primeras líneas de vercel.json."
-            exit 1
-          fi
+          # vercel.json follows Vercel's strict schema and cannot carry custom metadata.
+          # Authorship remains enforced through LICENSE, NOTICE.md and source headers.
           echo "Encabezados y metadatos de autoría: OK"
 
       - name: Validate JSON and HTML structure
