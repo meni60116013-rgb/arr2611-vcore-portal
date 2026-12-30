@@ -9,6 +9,8 @@ Official contact: meni60116013-rgb@gmail.com
 
 Portal comercial estático para presentar el ecosistema ARR2611 / VCORE,
 consultar cuatro líneas de producto y preparar solicitudes de licencia B2B.
+El checkout público permanece deshabilitado hasta completar la preparación fiscal,
+definir precios y aprobar las condiciones comerciales.
 
 ## Architecture
 
@@ -54,7 +56,8 @@ audit logging, and protected storage.
 ## Contact
 
 The contact form opens a prefilled email draft; it does not transmit data by
-itself.
+itself. License requests are quotations only. Public checkout is disabled until
+commercial terms and fiscal readiness are verified.
 
 - Email: [meni60116013-rgb@gmail.com](mailto:meni60116013-rgb@gmail.com)
 - GitHub: https://github.com/meni60116013-rgb/arr2611-vcore-portal

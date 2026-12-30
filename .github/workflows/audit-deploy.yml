@@ -51,6 +51,17 @@ jobs:
           print("HTML parser and JSON syntax: OK")
           PY
 
+      - name: Verify checkout remains disabled before fiscal readiness
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fq "COBROS EN PREPARACIÓN" index.html
+          grep -Fq "SOLICITAR COTIZACIÓN / MARCA BLANCA" index.html
+          if grep -Fq 'Pagar con Konfío' index.html || grep -Fq 'data-pay=' index.html; then
+            echo "Unexpected active checkout CTA found"
+            exit 1
+          fi
+
       - name: Audit proprietary headers and secrets
         shell: bash
         run: |
